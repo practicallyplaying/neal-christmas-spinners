@@ -1,0 +1,2710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neal's Christmas Gift Spinners</title>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS & RESET
+       Gameplay has zero external dependencies and is 100% offline-capable.
+       QR gift tags are generated with the free qrserver API, so printing
+       the tags needs an internet connection.
+       ===================================================================== */
+    :root {
+      --bg-page: #FAF9F6;
+      --bg-card: #FFFFFF;
+      --ink: #292929;
+      --ink-muted: #5A5A5A;
+
+      /* Pastel Rainbow Palette */
+      --pastel-red: #FFD6D6;
+      --pastel-yellow: #FFF2C6;
+      --pastel-green: #D6F5E3;
+      --pastel-blue: #D8ECFF;
+      --pastel-purple: #E6D8FF;
+      --pastel-pink: #FFD6E7;
+      --pastel-orange: #FFE2CC;
+      --drama-red: #FF6B6B;
+      --drama-gold: #FFD93D;
+      --drama-dark: #292929;
+
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --border-thick: 2.5px solid var(--ink);
+      --border-thin: 1.5px solid var(--ink);
+      --shadow-card: 0 6px 0 var(--ink);
+      --shadow-btn: 0 4px 0 var(--ink);
+      --shadow-btn-active: 0 1px 0 var(--ink);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-page);
+      background-image:
+        radial-gradient(#E5E2DC 1px, transparent 1px),
+        radial-gradient(#E5E2DC 1px, var(--bg-page) 1px);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 20px 16px 48px;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+
+    /* Confetti Overlay Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* Main Container */
+    .app-shell {
+      max-width: 1040px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* =====================================================================
+       HEADER & UTILITY CONTROLS
+       ===================================================================== */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .util-group {
+      display: flex;
+      gap: 10px;
+      margin-left: auto;
+    }
+
+    .pill-btn {
+      background: var(--bg-card);
+      color: var(--ink);
+      border: var(--border-thin);
+      border-radius: var(--radius-pill);
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 0 var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      background-color: var(--pastel-yellow);
+    }
+
+    .pill-btn:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+
+    .pill-btn.muted {
+      background-color: #EFEFEF;
+      color: var(--ink-muted);
+    }
+
+    .hero-header {
+      background: var(--bg-card);
+      border: var(--border-thick);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 24px 20px;
+      text-align: center;
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-stripe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 10px;
+      background: linear-gradient(
+        90deg,
+        var(--pastel-red) 0% 16.6%,
+        var(--pastel-orange) 16.6% 33.3%,
+        var(--pastel-yellow) 33.3% 50%,
+        var(--pastel-green) 50% 66.6%,
+        var(--pastel-blue) 66.6% 83.3%,
+        var(--pastel-purple) 83.3% 100%
+      );
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .hero-header h1 {
+      font-size: clamp(1.55rem, 4vw, 2.35rem);
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      margin-top: 6px;
+      margin-bottom: 6px;
+    }
+
+    .hero-header p {
+      font-size: clamp(0.92rem, 2.2vw, 1.05rem);
+      color: var(--ink-muted);
+      max-width: 660px;
+      margin: 0 auto;
+      font-weight: 500;
+    }
+
+    /* =====================================================================
+       LIVE DRAMA ANNOUNCER BANNER
+       ===================================================================== */
+    .announcer-bar {
+      background: var(--drama-dark);
+      color: #FFFFFF;
+      border: var(--border-thick);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      transition: background-color 0.25s ease, transform 0.2s ease;
+    }
+
+    .announcer-bar.drama-bust {
+      background: #8B1E1E;
+      animation: shakeBanner 0.45s ease;
+    }
+
+    .announcer-bar.drama-jackpot {
+      background: #1E5631;
+      animation: popIn 0.35s ease;
+    }
+
+    .announcer-bar.drama-wild {
+      background: #4A2C7A;
+      animation: popIn 0.35s ease;
+    }
+
+    @keyframes shakeBanner {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .announcer-tag {
+      background: var(--drama-gold);
+      color: var(--ink);
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .announcer-text {
+      flex: 1;
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .token-pill-live {
+      background: #FFFFFF;
+      color: var(--ink);
+      font-size: 0.82rem;
+      font-weight: 900;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--drama-gold);
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       2x2 WHEEL GRID
+       ===================================================================== */
+    .wheels-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      margin-bottom: 30px;
+    }
+
+    .wheels-grid.single-mode {
+      grid-template-columns: 1fr;
+      max-width: 520px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .wheels-grid.single-mode .wheel-stage {
+      max-width: 350px;
+    }
+
+    .single-nav-bar {
+      display: none;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .single-nav-bar.visible {
+      display: flex;
+    }
+
+    .nav-chip {
+      background: var(--bg-card);
+      color: var(--ink);
+      border: var(--border-thin);
+      border-radius: var(--radius-pill);
+      padding: 7px 14px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--ink);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .nav-chip:hover {
+      background: var(--pastel-yellow);
+    }
+
+    .nav-chip.active {
+      background: var(--pastel-green);
+      border-width: 2px;
+    }
+
+    @media (max-width: 780px) {
+      .wheels-grid {
+        grid-template-columns: 1fr;
+        gap: 22px;
+      }
+    }
+
+    .wheel-card {
+      background: var(--bg-card);
+      border: var(--border-thick);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 20px 18px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      transition: transform 0.2s ease;
+    }
+
+    .wheel-card.completed {
+      background: #FCFCFA;
+    }
+
+    .card-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .category-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .category-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .status-pill {
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--ink);
+      background: #F3F3F3;
+    }
+
+    .status-pill.won {
+      background: var(--pastel-green);
+    }
+
+    .status-pill.final {
+      background: var(--pastel-purple);
+    }
+
+    .status-pill.drama {
+      background: var(--pastel-red);
+    }
+
+    /* Pre-Spin Betting Panel */
+    .bet-panel {
+      width: 100%;
+      background: #F8F7F3;
+      border: 1.5px solid var(--ink);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bet-panel.locked {
+      opacity: 0.65;
+      pointer-events: none;
+    }
+
+    .bet-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bet-label {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .bet-select {
+      flex: 1;
+      min-width: 150px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink);
+      background: #FFFFFF;
+      border: 1.5px solid var(--ink);
+      border-radius: var(--radius-pill);
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+
+    .all-in-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--ink);
+      background: #FFFFFF;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.15s ease;
+    }
+
+    .all-in-toggle.active {
+      background: var(--drama-red);
+      color: #FFFFFF;
+    }
+
+    .all-in-toggle.disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .bet-hint {
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    /* Wheel Stage & Pointer */
+    .wheel-stage {
+      position: relative;
+      width: 100%;
+      max-width: 310px;
+      aspect-ratio: 1 / 1;
+      margin: 6px auto 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pointer-wrap {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: 34px;
+      height: 38px;
+      filter: drop-shadow(0 3px 0 rgba(41, 41, 41, 0.25));
+      transform-origin: 50% 6px;
+      transition: transform 0.06s ease-out;
+    }
+
+    .pointer-wrap.tick {
+      transform: translateX(-50%) rotate(-18deg);
+    }
+
+    .wheel-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      user-select: none;
+    }
+
+    /* Winning Badge Banner */
+    .winner-banner {
+      min-height: 46px;
+      width: 100%;
+      margin-bottom: 14px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 2px dashed #C8C8C8;
+      background: #FAFAFA;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: all 0.25s ease;
+    }
+
+    .winner-banner.revealed {
+      border: 2px solid var(--ink);
+      background: var(--pastel-yellow);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 0.98rem;
+      animation: popIn 0.35s cubic-bezier(0.22, 1.35, 0.36, 1);
+    }
+
+    .winner-banner.bust {
+      border: 2px solid var(--ink);
+      background: var(--pastel-red);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 0.98rem;
+      animation: shakeBanner 0.4s ease;
+    }
+
+    .winner-banner.jackpot {
+      border: 2px solid var(--ink);
+      background: var(--pastel-green);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 0.98rem;
+      animation: popIn 0.35s cubic-bezier(0.22, 1.35, 0.36, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.9); opacity: 0.6; }
+      70% { transform: scale(1.03); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Action Buttons */
+    .controls-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .spin-btn {
+      flex: 1;
+      min-width: 140px;
+      max-width: 220px;
+      padding: 13px 20px;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink);
+      background: var(--pastel-green);
+      border: var(--border-thick);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-btn);
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .spin-btn:hover:not(:disabled) {
+      background: #BFEFD3;
+      transform: translateY(-1px);
+    }
+
+    .spin-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: var(--shadow-btn-active);
+    }
+
+    .spin-btn:disabled {
+      background: #E8E8E8;
+      color: #888888;
+      border-color: #999999;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .respin-btn {
+      padding: 12px 16px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--ink);
+      background: var(--pastel-yellow);
+      border: var(--border-thick);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-btn);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .respin-btn:hover {
+      background: #FFE89E;
+      transform: translateY(-1px);
+    }
+
+    .respin-btn:active {
+      transform: translateY(3px);
+      box-shadow: var(--shadow-btn-active);
+    }
+
+    .action-resolve-btn {
+      padding: 12px 16px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 900;
+      color: var(--ink);
+      background: var(--pastel-purple);
+      border: var(--border-thick);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-btn);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      animation: popIn 0.3s ease;
+    }
+
+    /* =====================================================================
+       FOOTER: NEAL'S CHRISTMAS HAUL & RE-SPIN TOKEN
+       ===================================================================== */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 780px) {
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .haul-card {
+      background: var(--bg-card);
+      border: var(--border-thick);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 22px 24px;
+    }
+
+    .haul-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px dashed var(--ink);
+      gap: 10px;
+    }
+
+    .haul-header h2 {
+      font-size: 1.2rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .progress-badge {
+      background: var(--pastel-blue);
+      border: 1.5px solid var(--ink);
+      border-radius: var(--radius-pill);
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .haul-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .haul-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid #D8D8D8;
+      background: #FAFAFA;
+      transition: all 0.25s ease;
+    }
+
+    .haul-item.unlocked {
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+    }
+
+    .haul-cat {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .haul-prize {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--ink);
+      text-align: right;
+    }
+
+    .haul-prize.pending {
+      color: #9A9A9A;
+      font-weight: 500;
+      font-style: italic;
+    }
+
+    /* Token Card */
+    .token-card {
+      background: var(--pastel-yellow);
+      border: 2.5px dashed var(--ink);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .token-card.spent {
+      background: #EFEFEF;
+      border-color: #888888;
+      box-shadow: none;
+      opacity: 0.78;
+    }
+
+    .token-eyebrow {
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      background: #FFFFFF;
+      border: 1.5px solid var(--ink);
+      border-radius: var(--radius-pill);
+      padding: 4px 12px;
+      margin-bottom: 12px;
+    }
+
+    .token-title {
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      margin-bottom: 8px;
+    }
+
+    .token-desc {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink);
+      max-width: 270px;
+      margin-bottom: 12px;
+    }
+
+    .token-footnote {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+    }
+
+    /* Grand Finale Banner */
+    .finale-banner {
+      display: none;
+      margin-top: 24px;
+      background: linear-gradient(135deg, var(--pastel-green), var(--pastel-blue), var(--pastel-purple));
+      border: var(--border-thick);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 20px;
+      text-align: center;
+      animation: popIn 0.4s ease;
+    }
+
+    .finale-banner.visible {
+      display: block;
+    }
+
+    .finale-banner h3 {
+      font-size: 1.35rem;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+
+    .finale-banner p {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    /* Custom Inline Confirmation Modal (No browser confirm/alert) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(41, 41, 41, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--bg-card);
+      border: var(--border-thick);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      max-width: 440px;
+      width: 100%;
+      padding: 24px 20px;
+      text-align: center;
+      animation: popIn 0.25s ease;
+    }
+
+    .modal-box h4 {
+      font-size: 1.25rem;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .modal-box p {
+      font-size: 0.92rem;
+      color: var(--ink-muted);
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+
+    .modal-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .choice-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 3px 0 var(--ink);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .choice-btn:hover {
+      background: var(--pastel-yellow);
+    }
+
+    .choice-btn.selected {
+      background: var(--pastel-green);
+      box-shadow: 0 1px 0 var(--ink);
+      transform: translateY(2px);
+    }
+
+    .choice-tag {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--ink);
+      background: #F4F4F4;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* =====================================================================
+       PRINTABLE QR GIFT TAGS MODAL & PRINT STYLESHEET
+       ===================================================================== */
+    .qr-modal-box {
+      max-width: 780px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .qr-url-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .qr-url-input {
+      flex: 1;
+      min-width: 240px;
+      padding: 8px 14px;
+      border-radius: var(--radius-pill);
+      border: 2px solid var(--ink);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .qr-tags-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 620px) {
+      .qr-tags-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .qr-tag-card {
+      border: 2.5px dashed var(--ink);
+      border-radius: var(--radius-lg);
+      padding: 16px 14px;
+      background: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+    }
+
+    .qr-tag-pill {
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--ink);
+    }
+
+    .qr-tag-title {
+      font-size: 1.2rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .qr-img-frame {
+      width: 156px;
+      height: 156px;
+      padding: 8px;
+      border: 2px solid var(--ink);
+      border-radius: var(--radius-md);
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-img-frame img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .qr-tag-sub {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .qr-tag-link {
+      font-size: 0.68rem;
+      color: var(--ink-muted);
+      word-break: break-all;
+    }
+
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #qr-print-area, #qr-print-area * {
+        visibility: visible;
+      }
+      #qr-print-area {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        background: #FFFFFF;
+        padding: 12px;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 18px !important;
+      }
+      .qr-tag-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Confetti Layer -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="app-shell">
+    <!-- Top Utility Bar -->
+    <div class="top-bar">
+      <div class="util-group">
+        <button id="qr-modal-trigger" class="pill-btn" style="background: var(--pastel-blue);" type="button">
+          <span>🖨</span>
+          <span>Print QR Gift Tags</span>
+        </button>
+        <button id="sound-toggle" class="pill-btn" type="button" aria-label="Toggle sound effects">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sound On</span>
+        </button>
+        <button id="reset-trigger" class="pill-btn" type="button">
+          <span>↺</span>
+          <span>Reset Full Game</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <header class="hero-header">
+      <div class="hero-stripe"></div>
+      <h1 id="hero-title">Neal's Christmas Gift Spinners</h1>
+      <p id="hero-subtitle">Call your shot before you spin, risk going <strong>ALL IN</strong> for double prizes, and watch out for <strong>WIPEOUT</strong>, <strong>BANKRUPT</strong>, and <strong>JACKPOT</strong> wedges!</p>
+    </header>
+
+    <!-- Single-Wheel Mode Navigation Bar -->
+    <nav class="single-nav-bar" id="single-nav-bar" aria-label="Switch gift spinner">
+      <button type="button" class="nav-chip" data-view="all">All 4 Wheels</button>
+      <button type="button" class="nav-chip" data-view="tools">1. Tools</button>
+      <button type="button" class="nav-chip" data-view="adventure">2. Adventure Day</button>
+      <button type="button" class="nav-chip" data-view="clothes">3. Clothes</button>
+      <button type="button" class="nav-chip" data-view="art-media">4. Art &amp; Media</button>
+    </nav>
+
+    <!-- Live Drama Announcer Banner -->
+    <div class="announcer-bar" id="announcer-bar" role="status" aria-live="polite">
+      <span class="announcer-tag" id="announcer-tag">🎙 LIVE ODDS</span>
+      <span class="announcer-text" id="announcer-text">Place a "Call Your Shot" bet on any wheel or spin raw—1 Re-Spin Token in the bank!</span>
+      <span class="token-pill-live" id="announcer-tokens">🎟 1 Re-Spin Token</span>
+    </div>
+
+    <!-- 2x2 Wheels Grid -->
+    <main class="wheels-grid" id="wheels-grid">
+      <!-- Cards injected dynamically by JS -->
+    </main>
+
+    <!-- Bottom Summary & Re-Spin Token -->
+    <section class="bottom-grid">
+      <div class="haul-card">
+        <div class="haul-header">
+          <h2>🎄 Neal's Christmas Haul</h2>
+          <span class="progress-badge" id="haul-progress">0 / 4 Unlocked</span>
+        </div>
+        <ul class="haul-list" id="haul-list">
+          <!-- Summary items injected dynamically -->
+        </ul>
+      </div>
+
+      <div class="token-card" id="token-card">
+        <span class="token-eyebrow" id="token-status-badge">🎟 Bonus Bank</span>
+        <div class="token-title" id="token-count-title">1 RE-SPIN TOKEN</div>
+        <p class="token-desc" id="token-desc">Spend a token to re-spin any completed wheel—or risk it on an <strong>ALL IN</strong> bet!</p>
+        <div class="token-footnote">(Earn extra tokens on Called Shots &amp; Spin Again wedges!)</div>
+      </div>
+    </section>
+
+    <!-- All-4-Complete Celebration Banner -->
+    <div class="finale-banner" id="finale-banner">
+      <h3>🎅 Merry Christmas, Neal! Your High-Stakes Haul is Locked In!</h3>
+      <p>All four categories are settled. Enjoy your gifts and your Adventure Day!</p>
+    </div>
+  </div>
+
+  <!-- Interactive Wildcard / Drama Action Modal -->
+  <div class="modal-backdrop" id="action-modal" role="dialog" aria-modal="true" aria-labelledby="action-modal-title">
+    <div class="modal-box">
+      <h4 id="action-modal-title">Wildcard Action!</h4>
+      <p id="action-modal-desc">Choose your outcome below.</p>
+      <div class="modal-choices" id="action-modal-choices"></div>
+      <div class="modal-actions" id="action-modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Custom Reset Confirmation Modal -->
+  <div class="modal-backdrop" id="reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="modal-box">
+      <h4 id="reset-modal-title">Reset Full Game?</h4>
+      <p>This will clear Neal's current haul, bets, and reset Re-Spin tokens back to 1 so you can play again.</p>
+      <div class="modal-actions">
+        <button id="cancel-reset" class="pill-btn" type="button">Cancel</button>
+        <button id="confirm-reset" class="pill-btn" style="background: var(--pastel-red);" type="button">Yes, Reset Full Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Printable QR Gift Tags Modal -->
+  <div class="modal-backdrop" id="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-box qr-modal-box">
+      <h4 id="qr-modal-title">🎁 Printable QR Gift Box Tags</h4>
+      <p>Host this HTML file (e.g., on GitHub Pages, Netlify Drop, or Tiiny.host), paste its live URL below if needed, and print these 4 tags to put inside each wrapped gift!</p>
+      <div class="qr-url-row">
+        <input id="base-url-input" class="qr-url-input" type="url" placeholder="https://your-hosted-link.com/spinners.html" />
+        <button id="update-qr-btn" class="pill-btn" style="background: var(--pastel-yellow);" type="button">Update QR Codes</button>
+      </div>
+      <p id="qr-base-warning" style="display: none; color: #8B1E1E; font-weight: 800; margin-bottom: 12px;">⚠️ That link is not a hosted web address yet, so a phone camera can't open it. Host the file first (Netlify Drop, GitHub Pages, or Tiiny.host), paste that link above, then print.</p>
+      <div class="qr-tags-grid" id="qr-print-area">
+        <!-- QR Tag Cards injected dynamically -->
+      </div>
+      <p id="qr-print-warning" style="display: none; color: #8B1E1E; font-weight: 800; margin-bottom: 12px;">⚠️ A QR code hasn't loaded. Printing now would put a tag in a gift box that doesn't scan. Connect to the internet and tap "Update QR Codes" first.</p>
+      <div class="modal-actions">
+        <button id="close-qr-modal" class="pill-btn" type="button">Close</button>
+        <button id="print-qr-btn" class="spin-btn" style="max-width: 240px;" type="button">🖨 Print 4 QR Tags</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =====================================================================
+     * 1. WHEEL CONFIGURATION DATA (13 Gifts + 8 High-Drama Wildcard Wedges)
+     * =====================================================================
+     */
+    const CATEGORIES = [
+      {
+        id: 'tools',
+        number: 1,
+        title: 'Tools',
+        badgeBg: '#FFD6D6',
+        wedges: [
+          { type: 'gift', label: ['Drill'], fullLabel: 'Drill', color: '#FFD6D6' },
+          { type: 'gift', label: ['Watch'], fullLabel: 'Watch', color: '#FFF2C6' },
+          { type: 'wild', action: 'wipeout', label: ['WIPEOUT!', 'Start Over'], fullLabel: 'WIPEOUT! Start Over', color: '#FF9E9E' },
+          { type: 'gift', label: ['Screw', 'Organizer'], fullLabel: 'Screw Organizer', color: '#D6F5E3' },
+          { type: 'gift', label: ['Sink Tray /', 'Tool'], fullLabel: 'Sink Tray / Tool', color: '#D8ECFF' },
+          { type: 'wild', action: 'double_down', label: ['DOUBLE DOWN!', 'Pick Any 2'], fullLabel: 'DOUBLE DOWN! Pick Any 2', color: '#FFD93D' }
+        ]
+      },
+      {
+        id: 'adventure',
+        number: 2,
+        title: 'Adventure Day',
+        badgeBg: '#E6D8FF',
+        wedges: [
+          { type: 'gift', label: ['Neal', 'Basement', 'Day'], fullLabel: 'Neal Basement Day', color: '#E6D8FF' },
+          { type: 'wild', action: 'swap', label: ['SWAP!', 'Trade Any', 'Prize'], fullLabel: 'SWAP! Trade Any Prize', color: '#FFD93D' },
+          { type: 'gift', label: ['Neal 24-Hour', 'Filmmaking', 'Day'], fullLabel: 'Neal 24-Hour Filmmaking Day', color: '#FFE2CC' },
+          { type: 'wild', action: 'spin_again', label: ['SPIN AGAIN!', '+1 Re-Spin', 'Token'], fullLabel: 'SPIN AGAIN! +1 Re-Spin Token', color: '#B8F2E6' },
+          { type: 'gift', label: ['Neal Trip to', 'City to Watch', 'a Film'], fullLabel: 'Neal Trip to City to Watch a Film', color: '#D6F5E3' }
+        ]
+      },
+      {
+        id: 'clothes',
+        number: 3,
+        title: 'Clothes',
+        badgeBg: '#D8ECFF',
+        wedges: [
+          { type: 'gift', label: ['Bluey', 'Shirt'], fullLabel: 'Bluey Shirt', color: '#D8ECFF' },
+          { type: 'wild', action: 'lose_one', label: ['START OVER!', 'Lose 1 Locked', 'Gift'], fullLabel: 'START OVER! Lose 1 Locked Gift', color: '#FF9E9E' },
+          { type: 'gift', label: ['Pants'], fullLabel: 'Pants', color: '#FFD6E7' },
+          { type: 'wild', action: 'dealers_choice', label: ["DEALER'S", 'CHOICE!', 'Wife Picks'], fullLabel: "DEALER'S CHOICE! Wife Picks", color: '#E6D8FF' },
+          { type: 'gift', label: ['Socks'], fullLabel: 'Socks', color: '#FFF2C6' }
+        ]
+      },
+      {
+        id: 'art-media',
+        number: 4,
+        title: 'Art & Media',
+        badgeBg: '#D6F5E3',
+        wedges: [
+          { type: 'gift', label: ['Guitar', 'Stand'], fullLabel: 'Guitar Stand', color: '#D6F5E3' },
+          { type: 'wild', action: 'jackpot', label: ['JACKPOT!', 'Pick Any Gift', 'on Board'], fullLabel: 'JACKPOT! Pick Any Gift on Board', color: '#FFD93D' },
+          { type: 'gift', label: ['Book:', "Overthinker's", 'Book'], fullLabel: "Book: Overthinker's Book", color: '#E6D8FF' },
+          { type: 'wild', action: 'bankrupt', label: ['BANKRUPT!', 'Reset This', 'Wheel'], fullLabel: 'BANKRUPT! Reset This Wheel', color: '#FF9E9E' },
+          { type: 'gift', label: ['Blu-ray:', 'The Truman', 'Show'], fullLabel: 'Blu-ray: The Truman Show', color: '#FFD6D6' }
+        ]
+      }
+    ];
+
+    /**
+     * =====================================================================
+     * 2. APPLICATION STATE & URL ROUTING / LOCALSTORAGE PERSISTENCE
+     * =====================================================================
+     */
+    const STORAGE_KEY = 'neal_christmas_spinners_v2';
+
+    const state = {
+      soundEnabled: true,
+      activeWheelId: null, // null = show all 4 wheels; or 'tools' | 'adventure' | 'clothes' | 'art-media'
+      reSpinTokens: 1,
+      announcer: {
+        tag: '🎙 LIVE ODDS',
+        text: 'Place a "Call Your Shot" bet on any wheel or spin raw—1 Re-Spin Token in the bank!',
+        mood: 'neutral' // 'neutral' | 'bust' | 'jackpot' | 'wild'
+      },
+      wheels: {}
+    };
+
+    function getWheelParamFromURL() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const w = (params.get('wheel') || '').toLowerCase().trim();
+        const valid = CATEGORIES.find((c) => c.id === w);
+        return valid ? valid.id : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveGameState() {
+      try {
+        const payload = {
+          reSpinTokens: state.reSpinTokens,
+          announcer: state.announcer,
+          soundEnabled: state.soundEnabled,
+          wheels: {}
+        };
+        CATEGORIES.forEach((cat) => {
+          const w = state.wheels[cat.id];
+          payload.wheels[cat.id] = {
+            rotation: w.rotation,
+            spinCount: w.spinCount,
+            locked: w.locked,
+            prizes: w.prizes,
+            winnerIndex: w.winnerIndex,
+            bannerText: w.bannerText,
+            bannerMood: w.bannerMood,
+            pendingAction: w.pendingAction || null
+          };
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    function loadSavedGameState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.reSpinTokens === 'number') {
+          state.reSpinTokens = parsed.reSpinTokens;
+        }
+        if (parsed.announcer && parsed.announcer.text) {
+          state.announcer = parsed.announcer;
+        }
+        if (typeof parsed.soundEnabled === 'boolean') {
+          state.soundEnabled = parsed.soundEnabled;
+        }
+        if (parsed.wheels) {
+          CATEGORIES.forEach((cat) => {
+            const savedW = parsed.wheels[cat.id];
+            if (savedW && state.wheels[cat.id]) {
+              Object.assign(state.wheels[cat.id], {
+                rotation: savedW.rotation || 0,
+                spinCount: savedW.spinCount || 0,
+                locked: Boolean(savedW.locked),
+                prizes: Array.isArray(savedW.prizes) ? savedW.prizes : [],
+                winnerIndex: savedW.winnerIndex ?? null,
+                bannerText: savedW.bannerText || null,
+                bannerMood: savedW.bannerMood || 'neutral',
+                pendingAction:
+                  savedW.pendingAction && typeof savedW.pendingAction.type === 'string'
+                    ? savedW.pendingAction
+                    : null
+              });
+            }
+          });
+        }
+      } catch (e) {}
+    }
+
+    function setActiveWheelView(wheelId, updateHistory = true) {
+      state.activeWheelId = wheelId;
+      if (updateHistory) {
+        try {
+          const url = new URL(window.location.href);
+          if (wheelId) {
+            url.searchParams.set('wheel', wheelId);
+          } else {
+            url.searchParams.delete('wheel');
+          }
+          window.history.replaceState({}, '', url.toString());
+        } catch (e) {}
+      }
+      buildDOM();
+    }
+
+    function initWheelStates() {
+      state.reSpinTokens = 1;
+      state.announcer = {
+        tag: '🎙 LIVE ODDS',
+        text: 'Place a "Call Your Shot" bet on any wheel or spin raw—1 Re-Spin Token in the bank!',
+        mood: 'neutral'
+      };
+      CATEGORIES.forEach((cat) => {
+        state.wheels[cat.id] = {
+          rotation: 0,
+          isSpinning: false,
+          spinCount: 0,
+          locked: false,
+          prizes: [],           // Array of strings (supports multiple via Double Down / Jackpot!)
+          winnerIndex: null,
+          bannerText: null,
+          bannerMood: 'neutral', // 'neutral' | 'revealed' | 'bust' | 'jackpot'
+          calledShot: '',        // Selected gift fullLabel or ''
+          allIn: false,          // Double or Nothing toggle
+          pendingAction: null    // Stores active wildcard if awaiting user modal choice
+        };
+      });
+    }
+
+    function setAnnouncer(tag, text, mood = 'neutral') {
+      state.announcer = { tag, text, mood };
+    }
+
+    /**
+     * =====================================================================
+     * 3. WEB AUDIO API SYNTHESIZER (Ticks, Tension Riser, Chimes & Buzzer)
+     * =====================================================================
+     */
+    let audioCtx = null;
+
+    function ensureAudioContext() {
+      if (!state.soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playPegTick(speedRatio = 1) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'triangle';
+        const baseFreq = 500 + Math.min(280, speedRatio * 240);
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(135, now + 0.032);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.038);
+      } catch (e) {}
+    }
+
+    function playTensionDrumroll(durationSec = 1.2) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + durationSec);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.07, now + durationSec * 0.7);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + durationSec + 0.02);
+      } catch (e) {}
+    }
+
+    function playWinChime(isGrandFinale = false) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      try {
+        const now = ctx.currentTime;
+        const notes = isGrandFinale
+          ? [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98]
+          : [523.25, 659.25, 783.99, 1046.50];
+
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          const startTime = now + idx * 0.08;
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.linearRampToValueAtTime(0.16, startTime + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(startTime);
+          osc.stop(startTime + 0.48);
+        });
+      } catch (e) {}
+    }
+
+    function playBustBuzzer() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      try {
+        const now = ctx.currentTime;
+        // Sad trombone / game-show bust descending notes
+        const steps = [
+          { freq: 311.13, start: 0, dur: 0.22 },     // Eb4
+          { freq: 293.66, start: 0.24, dur: 0.22 },  // D4
+          { freq: 277.18, start: 0.48, dur: 0.22 },  // Db4
+          { freq: 261.63, start: 0.72, dur: 0.55 }   // C4
+        ];
+
+        steps.forEach((s) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(s.freq, now + s.start);
+          if (s.dur > 0.4) {
+            osc.frequency.linearRampToValueAtTime(s.freq - 18, now + s.start + s.dur);
+          }
+
+          gain.gain.setValueAtTime(0.001, now + s.start);
+          gain.gain.linearRampToValueAtTime(0.12, now + s.start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + s.start + s.dur);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now + s.start);
+          osc.stop(now + s.start + s.dur + 0.03);
+        });
+      } catch (e) {}
+    }
+
+    /**
+     * =====================================================================
+     * 4. SVG WHEEL BUILDER & GEOMETRY
+     * =====================================================================
+     */
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    function polarToCartesian(cx, cy, r, angleInDegrees) {
+      const rad = (angleInDegrees - 90) * (Math.PI / 180);
+      return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad)
+      };
+    }
+
+    function describeWedgePath(cx, cy, r, startAngle, endAngle) {
+      const start = polarToCartesian(cx, cy, r, endAngle);
+      const end = polarToCartesian(cx, cy, r, startAngle);
+      const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+      return [
+        `M ${cx} ${cy}`,
+        `L ${start.x.toFixed(3)} ${start.y.toFixed(3)}`,
+        `A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x.toFixed(3)} ${end.y.toFixed(3)}`,
+        'Z'
+      ].join(' ');
+    }
+
+    function createWheelSVG(category) {
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 320 320');
+      svg.setAttribute('class', 'wheel-svg');
+      svg.setAttribute('aria-label', `${category.title} spinner wheel`);
+
+      const cx = 160;
+      const cy = 160;
+      const radius = 148;
+      const count = category.wedges.length;
+      const sliceDeg = 360 / count;
+
+      const rotor = document.createElementNS(SVG_NS, 'g');
+      rotor.setAttribute('id', `rotor-${category.id}`);
+      rotor.style.transformOrigin = '160px 160px';
+
+      category.wedges.forEach((wedge, i) => {
+        const startAngle = i * sliceDeg;
+        const endAngle = (i + 1) * sliceDeg;
+        const midAngle = startAngle + sliceDeg / 2;
+
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('d', describeWedgePath(cx, cy, radius, startAngle, endAngle));
+        path.setAttribute('fill', wedge.color);
+        path.setAttribute('stroke', '#292929');
+        path.setAttribute('stroke-width', '2.5');
+        path.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('id', `wedge-${category.id}-${i}`);
+        rotor.appendChild(path);
+
+        // Position text comfortably inside 5- and 6-wedge slices
+        const textRadius = count >= 6 ? 94 : 90;
+        const pos = polarToCartesian(cx, cy, textRadius, midAngle);
+
+        const textEl = document.createElementNS(SVG_NS, 'text');
+        textEl.setAttribute('x', pos.x.toFixed(2));
+        textEl.setAttribute('y', pos.y.toFixed(2));
+        textEl.setAttribute('text-anchor', 'middle');
+        textEl.setAttribute('dominant-baseline', 'central');
+        textEl.setAttribute('fill', '#292929');
+        textEl.setAttribute('font-weight', wedge.type === 'wild' ? '900' : '800');
+        textEl.setAttribute('font-size', count >= 6 ? '11.2' : '11.8');
+
+        let textAngle = midAngle;
+        if (textAngle > 90 && textAngle < 270) {
+          textAngle += 180;
+        }
+        textEl.setAttribute('transform', `rotate(${textAngle.toFixed(2)}, ${pos.x.toFixed(2)}, ${pos.y.toFixed(2)})`);
+
+        const lineHeight = 13.5;
+        const totalHeight = (wedge.label.length - 1) * lineHeight;
+
+        wedge.label.forEach((line, lineIdx) => {
+          const tspan = document.createElementNS(SVG_NS, 'tspan');
+          tspan.setAttribute('x', pos.x.toFixed(2));
+          tspan.setAttribute('dy', lineIdx === 0 ? `${-totalHeight / 2}px` : `${lineHeight}px`);
+          tspan.textContent = line;
+          textEl.appendChild(tspan);
+        });
+
+        rotor.appendChild(textEl);
+
+        const pegPos = polarToCartesian(cx, cy, radius - 6, startAngle);
+        const peg = document.createElementNS(SVG_NS, 'circle');
+        peg.setAttribute('cx', pegPos.x.toFixed(2));
+        peg.setAttribute('cy', pegPos.y.toFixed(2));
+        peg.setAttribute('r', '4');
+        peg.setAttribute('fill', '#292929');
+        rotor.appendChild(peg);
+      });
+
+      svg.appendChild(rotor);
+
+      // Center Hub
+      const outerHub = document.createElementNS(SVG_NS, 'circle');
+      outerHub.setAttribute('cx', cx);
+      outerHub.setAttribute('cy', cy);
+      outerHub.setAttribute('r', '18');
+      outerHub.setAttribute('fill', '#FFFFFF');
+      outerHub.setAttribute('stroke', '#292929');
+      outerHub.setAttribute('stroke-width', '2.5');
+      svg.appendChild(outerHub);
+
+      const innerHub = document.createElementNS(SVG_NS, 'circle');
+      innerHub.setAttribute('cx', cx);
+      innerHub.setAttribute('cy', cy);
+      innerHub.setAttribute('r', '6');
+      innerHub.setAttribute('fill', '#292929');
+      svg.appendChild(innerHub);
+
+      return svg;
+    }
+
+    /**
+     * =====================================================================
+     * 5. DOM RENDERING & UI SYNCHRONIZATION
+     * =====================================================================
+     */
+    function getVisibleCategories() {
+      if (state.activeWheelId) {
+        return CATEGORIES.filter((c) => c.id === state.activeWheelId);
+      }
+      return CATEGORIES;
+    }
+
+    function buildDOM() {
+      const grid = document.getElementById('wheels-grid');
+      const navBar = document.getElementById('single-nav-bar');
+      const heroTitle = document.getElementById('hero-title');
+      const heroSubtitle = document.getElementById('hero-subtitle');
+
+      const visibleCats = getVisibleCategories();
+
+      if (state.activeWheelId && visibleCats.length === 1) {
+        const activeCat = visibleCats[0];
+        grid.classList.add('single-mode');
+        navBar.classList.add('visible');
+        heroTitle.textContent = `🎁 Gift #${activeCat.number}: ${activeCat.title}`;
+        heroSubtitle.innerHTML = `Welcome, Neal! Call your shot on the <strong>${activeCat.title}</strong> wheel—your haul &amp; Re-Spin Tokens carry across every gift you open!`;
+      } else {
+        grid.classList.remove('single-mode');
+        navBar.classList.remove('visible');
+        heroTitle.textContent = "Neal's Christmas Gift Spinners";
+        heroSubtitle.innerHTML = 'Call your shot before you spin, risk going <strong>ALL IN</strong> for double prizes, and watch out for <strong>WIPEOUT</strong>, <strong>BANKRUPT</strong>, and <strong>JACKPOT</strong> wedges!';
+      }
+
+      // Highlight active navigation chip
+      document.querySelectorAll('.nav-chip').forEach((chip) => {
+        const v = chip.getAttribute('data-view');
+        const isCurrent = (v === 'all' && !state.activeWheelId) || v === state.activeWheelId;
+        chip.classList.toggle('active', isCurrent);
+      });
+
+      grid.innerHTML = '';
+
+      visibleCats.forEach((cat) => {
+        const giftOptions = cat.wedges
+          .filter((w) => w.type === 'gift')
+          .map((w) => `<option value="${w.fullLabel}">${w.fullLabel}</option>`)
+          .join('');
+
+        const card = document.createElement('article');
+        card.className = 'wheel-card';
+        card.id = `card-${cat.id}`;
+
+        card.innerHTML = `
+          <div class="card-header">
+            <div class="category-title">
+              <span class="category-num" style="background: ${cat.badgeBg};">${cat.number}</span>
+              <span>${cat.title}</span>
+            </div>
+            <span class="status-pill" id="status-${cat.id}">Ready to Spin</span>
+          </div>
+
+          <div class="bet-panel" id="bet-panel-${cat.id}">
+            <div class="bet-row">
+              <label class="bet-label" for="bet-select-${cat.id}">🎯 Call Your Shot:</label>
+              <select class="bet-select" id="bet-select-${cat.id}">
+                <option value="">No Bet (Safe Spin)</option>
+                ${giftOptions}
+              </select>
+            </div>
+            <div class="bet-row">
+              <button type="button" class="all-in-toggle disabled" id="all-in-${cat.id}">
+                🔥 ALL IN (Double or Nothing)
+              </button>
+              <span class="bet-hint" id="bet-hint-${cat.id}">Pick a gift above to wager</span>
+            </div>
+          </div>
+
+          <div class="wheel-stage">
+            <div class="pointer-wrap" id="pointer-${cat.id}" aria-hidden="true">
+              <svg viewBox="0 0 34 38" width="34" height="38">
+                <path d="M 17 36 L 3 8 A 14 14 0 0 1 31 8 Z" fill="#292929" stroke="#FFFFFF" stroke-width="2"/>
+                <circle cx="17" cy="11" r="4" fill="#FFF2C6"/>
+              </svg>
+            </div>
+            <div id="wheel-mount-${cat.id}" style="width: 100%; height: 100%;"></div>
+          </div>
+
+          <div class="winner-banner" id="banner-${cat.id}">
+            Tap SPIN! to test your luck
+          </div>
+
+          <div class="controls-row" id="controls-${cat.id}">
+            <button type="button" class="spin-btn" id="spin-btn-${cat.id}">SPIN!</button>
+          </div>
+        `;
+
+        grid.appendChild(card);
+
+        const mount = document.getElementById(`wheel-mount-${cat.id}`);
+        mount.appendChild(createWheelSVG(cat));
+
+        // Bind betting controls
+        const betSelect = document.getElementById(`bet-select-${cat.id}`);
+        const allInBtn = document.getElementById(`all-in-${cat.id}`);
+
+        betSelect.addEventListener('change', (e) => {
+          const wState = state.wheels[cat.id];
+          if (wState.isSpinning || wState.locked) return;
+          wState.calledShot = e.target.value;
+          if (!wState.calledShot) {
+            wState.allIn = false;
+          }
+          syncUI();
+        });
+
+        allInBtn.addEventListener('click', () => {
+          const wState = state.wheels[cat.id];
+          if (wState.isSpinning || wState.locked || !wState.calledShot) return;
+          wState.allIn = !wState.allIn;
+          syncUI();
+        });
+      });
+
+      syncUI();
+    }
+
+    function syncUI() {
+      let lockedCategoriesCount = 0;
+
+      // Update Announcer Bar
+      const announcerBar = document.getElementById('announcer-bar');
+      announcerBar.className = 'announcer-bar';
+      if (state.announcer.mood === 'bust') announcerBar.classList.add('drama-bust');
+      if (state.announcer.mood === 'jackpot') announcerBar.classList.add('drama-jackpot');
+      if (state.announcer.mood === 'wild') announcerBar.classList.add('drama-wild');
+
+      document.getElementById('announcer-tag').textContent = state.announcer.tag;
+      document.getElementById('announcer-text').textContent = state.announcer.text;
+      document.getElementById('announcer-tokens').textContent =
+        `🎟 ${state.reSpinTokens} Re-Spin Token${state.reSpinTokens === 1 ? '' : 's'}`;
+
+      // Count locked categories across ALL 4 wheels for global haul progress
+      CATEGORIES.forEach((cat) => {
+        const wState = state.wheels[cat.id];
+        if (!wState.isSpinning && !wState.pendingAction && wState.locked && wState.prizes.length > 0) {
+          lockedCategoriesCount++;
+        }
+      });
+
+      getVisibleCategories().forEach((cat) => {
+        const wState = state.wheels[cat.id];
+        const card = document.getElementById(`card-${cat.id}`);
+        if (!card) return;
+        const statusPill = document.getElementById(`status-${cat.id}`);
+        const banner = document.getElementById(`banner-${cat.id}`);
+        const controls = document.getElementById(`controls-${cat.id}`);
+        const rotor = document.getElementById(`rotor-${cat.id}`);
+        const betPanel = document.getElementById(`bet-panel-${cat.id}`);
+        const betSelect = document.getElementById(`bet-select-${cat.id}`);
+        const allInBtn = document.getElementById(`all-in-${cat.id}`);
+        const betHint = document.getElementById(`bet-hint-${cat.id}`);
+
+        if (rotor) {
+          rotor.style.transform = `rotate(${wState.rotation}deg)`;
+        }
+
+        // Sync Betting UI
+        betSelect.value = wState.calledShot;
+        if (wState.isSpinning || wState.locked || wState.pendingAction) {
+          betPanel.classList.add('locked');
+          betSelect.disabled = true;
+        } else {
+          betPanel.classList.remove('locked');
+          betSelect.disabled = false;
+        }
+
+        if (!wState.calledShot) {
+          allInBtn.className = 'all-in-toggle disabled';
+          betHint.textContent = 'Pick a gift above to wager';
+        } else if (wState.allIn) {
+          allInBtn.className = 'all-in-toggle active';
+          betHint.textContent = 'Hit = 2 Gifts! Miss = BUST!';
+        } else {
+          allInBtn.className = 'all-in-toggle';
+          betHint.textContent = 'Hit = +1 Token & Bonus Pick!';
+        }
+
+        // Highlight winning wedge
+        cat.wedges.forEach((_, idx) => {
+          const pathEl = document.getElementById(`wedge-${cat.id}-${idx}`);
+          if (!pathEl) return;
+          if (wState.winnerIndex !== null && !wState.isSpinning) {
+            if (idx === wState.winnerIndex) {
+              pathEl.setAttribute('stroke-width', '4');
+              pathEl.style.opacity = '1';
+            } else {
+              pathEl.setAttribute('stroke-width', '2');
+              pathEl.style.opacity = '0.62';
+            }
+          } else {
+            pathEl.setAttribute('stroke-width', '2.5');
+            pathEl.style.opacity = '1';
+          }
+        });
+
+        // Status Pill
+        if (wState.isSpinning) {
+          statusPill.textContent = 'Spinning...';
+          statusPill.className = 'status-pill';
+          card.classList.remove('completed');
+        } else if (wState.pendingAction) {
+          statusPill.textContent = 'Action Needed!';
+          statusPill.className = 'status-pill drama';
+          card.classList.remove('completed');
+        } else if (wState.locked && wState.prizes.length > 0) {
+          statusPill.textContent = wState.prizes.length > 1 ? `Locked (${wState.prizes.length}x!)` : 'Locked In';
+          statusPill.className = 'status-pill won';
+          card.classList.add('completed');
+        } else {
+          statusPill.textContent = 'Ready to Spin';
+          statusPill.className = 'status-pill';
+          card.classList.remove('completed');
+        }
+
+        // Banner
+        if (wState.isSpinning) {
+          banner.textContent = wState.calledShot
+            ? `Called Shot: ${wState.calledShot}${wState.allIn ? ' (ALL IN!)' : ''}...`
+            : 'Spinning the wheel of fate...';
+          banner.className = 'winner-banner';
+        } else if (wState.bannerText) {
+          banner.innerHTML = wState.bannerText;
+          banner.className = `winner-banner ${wState.bannerMood !== 'neutral' ? wState.bannerMood : 'revealed'}`;
+        } else {
+          banner.textContent = `Tap SPIN! to reveal your ${cat.title} fate`;
+          banner.className = 'winner-banner';
+        }
+
+        // Action Controls
+        controls.innerHTML = '';
+        if (wState.isSpinning) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'spin-btn';
+          btn.textContent = 'SPINNING...';
+          btn.disabled = true;
+          controls.appendChild(btn);
+        } else if (wState.pendingAction) {
+          const resolveBtn = document.createElement('button');
+          resolveBtn.type = 'button';
+          resolveBtn.className = 'action-resolve-btn';
+          resolveBtn.textContent = '⚡ Resolve Wildcard';
+          resolveBtn.addEventListener('click', () => openWildcardModal(cat.id, wState.pendingAction));
+          controls.appendChild(resolveBtn);
+        } else if (!wState.locked) {
+          const spinBtn = document.createElement('button');
+          spinBtn.type = 'button';
+          spinBtn.className = 'spin-btn';
+          spinBtn.textContent = wState.allIn ? '🔥 SPIN ALL IN!' : 'SPIN!';
+          spinBtn.addEventListener('click', () => triggerSpin(cat.id, false));
+          controls.appendChild(spinBtn);
+        } else {
+          const doneBtn = document.createElement('button');
+          doneBtn.type = 'button';
+          doneBtn.className = 'spin-btn';
+          doneBtn.textContent = 'LOCKED IN ✓';
+          doneBtn.disabled = true;
+          controls.appendChild(doneBtn);
+
+          if (state.reSpinTokens > 0) {
+            const reBtn = document.createElement('button');
+            reBtn.type = 'button';
+            reBtn.className = 'respin-btn';
+            reBtn.innerHTML = `🎟 Re-Spin (${state.reSpinTokens} left)`;
+            reBtn.addEventListener('click', () => triggerSpin(cat.id, true));
+            controls.appendChild(reBtn);
+          }
+        }
+      });
+
+      // Update Haul List
+      const haulList = document.getElementById('haul-list');
+      haulList.innerHTML = '';
+      CATEGORIES.forEach((cat) => {
+        const wState = state.wheels[cat.id];
+        const li = document.createElement('li');
+        const hasPrizes = wState.prizes.length > 0;
+        li.className = `haul-item ${hasPrizes ? 'unlocked' : ''}`;
+
+        const prizeDisplay = hasPrizes
+          ? `<span class="haul-prize">${wState.prizes.join(' + ')}</span>`
+          : `<span class="haul-prize pending">${wState.isSpinning ? 'Spinning...' : 'Open / Unspun'}</span>`;
+
+        li.innerHTML = `
+          <span class="haul-cat">${cat.number}. ${cat.title}</span>
+          ${prizeDisplay}
+        `;
+        haulList.appendChild(li);
+      });
+
+      // Update Progress & Token Card
+      document.getElementById('haul-progress').textContent = `${lockedCategoriesCount} / 4 Locked`;
+
+      const tokenCard = document.getElementById('token-card');
+      const tokenBadge = document.getElementById('token-status-badge');
+      const tokenTitle = document.getElementById('token-count-title');
+      const tokenDesc = document.getElementById('token-desc');
+
+      tokenTitle.textContent = `${state.reSpinTokens} RE-SPIN TOKEN${state.reSpinTokens === 1 ? '' : 'S'}`;
+      if (state.reSpinTokens > 0) {
+        tokenCard.classList.remove('spent');
+        tokenBadge.textContent = '🎟 Bonus Bank Active';
+        tokenDesc.innerHTML = 'Spend a token to re-spin any locked wheel—or risk it on an <strong>ALL IN</strong> bet!';
+      } else {
+        tokenCard.classList.add('spent');
+        tokenBadge.textContent = '⚠️ Bank Empty (0 Tokens)';
+        tokenDesc.innerHTML = 'Hit a <strong>Called Shot</strong> or land on <strong>SPIN AGAIN!</strong> to earn more tokens.';
+      }
+
+      // Grand Finale Check
+      const anySpinning = CATEGORIES.some((c) => state.wheels[c.id].isSpinning);
+      const anyPending = CATEGORIES.some((c) => Boolean(state.wheels[c.id].pendingAction));
+      const finaleBanner = document.getElementById('finale-banner');
+      if (lockedCategoriesCount === 4 && !anySpinning && !anyPending) {
+        finaleBanner.classList.add('visible');
+      } else {
+        finaleBanner.classList.remove('visible');
+      }
+
+      saveGameState();
+    }
+
+    /**
+     * =====================================================================
+     * 6. SPIN PHYSICS & OUTCOME RESOLUTION ENGINE
+     * =====================================================================
+     */
+    function triggerSpin(catId, isTokenReSpin) {
+      const cat = CATEGORIES.find((c) => c.id === catId);
+      const wState = state.wheels[catId];
+      if (!cat || !wState || wState.isSpinning || wState.pendingAction) return;
+
+      if (isTokenReSpin) {
+        if (state.reSpinTokens <= 0) return;
+        state.reSpinTokens -= 1;
+        // Clear existing prizes on this wheel when spending a re-spin token
+        wState.prizes = [];
+        wState.locked = false;
+        setAnnouncer('🎟 RE-SPIN USED!', `Neal spent a Re-Spin Token to re-roll ${cat.title}!`, 'wild');
+      } else {
+        if (wState.locked) return;
+      }
+
+      ensureAudioContext();
+      if (wState.allIn || wState.calledShot) {
+        playTensionDrumroll(1.3);
+      }
+
+      wState.isSpinning = true;
+      wState.winnerIndex = null;
+      syncUI();
+
+      const sliceDeg = 360 / cat.wedges.length;
+      const startRotation = wState.rotation;
+      const extraSpins = 5 + Math.floor(Math.random() * 4);
+      const randomOffset = Math.random() * 360;
+
+      let targetRotation = startRotation + extraSpins * 360 + randomOffset;
+      const normalized = ((targetRotation % 360) + 360) % 360;
+      const pointerAngle = (360 - normalized) % 360;
+      const distFromEdge = pointerAngle % sliceDeg;
+      if (distFromEdge < 3.5) {
+        targetRotation += 4;
+      } else if (distFromEdge > sliceDeg - 3.5) {
+        targetRotation -= 4;
+      }
+
+      const totalDelta = targetRotation - startRotation;
+      const duration = 3500 + Math.random() * 750;
+      const startTime = performance.now();
+
+      const rotor = document.getElementById(`rotor-${catId}`);
+      const pointerEl = document.getElementById(`pointer-${catId}`);
+      let lastPegIndex = Math.floor(startRotation / sliceDeg);
+      let tickTimeout = null;
+
+      function easeOutQuint(t) {
+        return 1 - Math.pow(1 - t, 5);
+      }
+
+      function animateFrame(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = easeOutQuint(progress);
+
+        const currentRotation = startRotation + totalDelta * eased;
+        wState.rotation = currentRotation;
+
+        if (rotor) {
+          rotor.style.transform = `rotate(${currentRotation}deg)`;
+        }
+
+        const currentPegIndex = Math.floor(currentRotation / sliceDeg);
+        if (currentPegIndex !== lastPegIndex) {
+          lastPegIndex = currentPegIndex;
+          playPegTick(1 - progress);
+
+          if (pointerEl) {
+            pointerEl.classList.add('tick');
+            clearTimeout(tickTimeout);
+            tickTimeout = setTimeout(() => {
+              pointerEl.classList.remove('tick');
+            }, 65);
+          }
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animateFrame);
+        } else {
+          wState.rotation = targetRotation % 360;
+          wState.isSpinning = false;
+          wState.spinCount += 1;
+
+          const finalNorm = ((wState.rotation % 360) + 360) % 360;
+          const angleAtTop = (360 - finalNorm) % 360;
+          const winIdx = Math.floor(angleAtTop / sliceDeg) % cat.wedges.length;
+          const landedWedge = cat.wedges[winIdx];
+
+          wState.winnerIndex = winIdx;
+          resolveSpinOutcome(cat, wState, landedWedge);
+        }
+      }
+
+      requestAnimationFrame(animateFrame);
+    }
+
+    function resolveSpinOutcome(cat, wState, wedge) {
+      const calledShot = wState.calledShot;
+      const isAllIn = wState.allIn;
+
+      // Reset bet toggles after spin resolves
+      wState.calledShot = '';
+      wState.allIn = false;
+
+      // 1. Check ALL-IN Bust First (if he went All-In and missed his Called Shot)
+      if (isAllIn && calledShot && (wedge.type !== 'gift' || wedge.fullLabel !== calledShot)) {
+        playBustBuzzer();
+        if (state.reSpinTokens > 0) {
+          state.reSpinTokens -= 1;
+          wState.locked = false;
+          wState.prizes = [];
+          wState.bannerText = `💥 ALL-IN BUST! Missed "${calledShot}" — lost 1 Re-Spin Token! Spin again!`;
+          wState.bannerMood = 'bust';
+          setAnnouncer('💥 ALL-IN BUST!', `Neal went ALL IN on ${calledShot}, missed, and forfeited 1 Re-Spin Token!`, 'bust');
+        } else {
+          wState.locked = false;
+          wState.prizes = [];
+          wState.bannerText = `💥 ALL-IN BUST! Missed "${calledShot}" — wheel reset, spin again!`;
+          wState.bannerMood = 'bust';
+          setAnnouncer('💥 ALL-IN BUST!', `Neal missed his ALL IN bet on ${calledShot}! Wheel cleared—spin again!`, 'bust');
+        }
+        syncUI();
+        return;
+      }
+
+      // 2. Handle Standard Gift Wedge
+      if (wedge.type === 'gift') {
+        const hitCalledShot = Boolean(calledShot && wedge.fullLabel === calledShot);
+
+        if (hitCalledShot) {
+          state.reSpinTokens += 1;
+          wState.prizes = [wedge.fullLabel];
+          wState.pendingAction = { type: 'called_shot_bonus', baseGift: wedge.fullLabel };
+          wState.bannerText = `🎰 CALLED SHOT HIT! Won ${wedge.fullLabel} +1 Token + Bonus Pick!`;
+          wState.bannerMood = 'jackpot';
+          setAnnouncer('🎰 CALLED SHOT HIT!', `UNBELIEVABLE! Neal called "${wedge.fullLabel}" and nailed it! +1 Re-Spin Token & Bonus Pick!`, 'jackpot');
+          playWinChime(true);
+          launchConfetti(120);
+          syncUI();
+          openWildcardModal(cat.id, wState.pendingAction);
+          return;
+        }
+
+        // Regular Gift Win
+        wState.prizes = [wedge.fullLabel];
+        wState.locked = true;
+        wState.bannerText = `🎁 Won: <span>${wedge.fullLabel}</span>`;
+        wState.bannerMood = 'revealed';
+        setAnnouncer('🎁 PRIZE UNLOCKED!', `Neal landed on "${wedge.fullLabel}" in ${cat.title}!`, 'neutral');
+
+        const allDone = CATEGORIES.every((c) => state.wheels[c.id].locked && !state.wheels[c.id].isSpinning);
+        playWinChime(allDone);
+        launchConfetti(allDone ? 140 : 60);
+        syncUI();
+        return;
+      }
+
+      // 3. Handle High-Drama Wildcard Wedges
+      switch (wedge.action) {
+        case 'wipeout': {
+          playBustBuzzer();
+          // Clears ALL previously locked gifts across every wheel!
+          CATEGORIES.forEach((c) => {
+            state.wheels[c.id].prizes = [];
+            state.wheels[c.id].locked = false;
+            state.wheels[c.id].winnerIndex = null;
+            state.wheels[c.id].pendingAction = null;
+            if (c.id !== cat.id) {
+              state.wheels[c.id].bannerText = '🚨 Wiped out! Spin again!';
+              state.wheels[c.id].bannerMood = 'bust';
+            }
+          });
+          wState.bannerText = '🚨 WIPEOUT! All locked gifts cleared! Spin again!';
+          wState.bannerMood = 'bust';
+          setAnnouncer('🚨 WIPEOUT!', 'DISASTER! Neal hit WIPEOUT! Every locked gift on the board has been cleared!', 'bust');
+          syncUI();
+          break;
+        }
+
+        case 'double_down': {
+          playWinChime(false);
+          launchConfetti(90);
+          wState.pendingAction = { type: 'double_down' };
+          wState.bannerText = '🔥 DOUBLE DOWN! Pick ANY 2 items from Tools!';
+          wState.bannerMood = 'jackpot';
+          setAnnouncer('🔥 DOUBLE DOWN!', 'HUGE HIT! Neal gets to pick TWO gifts from the Tools category!', 'jackpot');
+          syncUI();
+          openWildcardModal(cat.id, wState.pendingAction);
+          break;
+        }
+
+        case 'swap': {
+          playWinChime(false);
+          wState.pendingAction = { type: 'swap' };
+          wState.bannerText = '🔄 SWAP! Trade a locked prize or pick your Adventure!';
+          wState.bannerMood = 'revealed';
+          setAnnouncer('🔄 SWAP!', 'Plot twist! Neal can trade a previously locked gift or pick his Adventure Day!', 'wild');
+          syncUI();
+          openWildcardModal(cat.id, wState.pendingAction);
+          break;
+        }
+
+        case 'spin_again': {
+          state.reSpinTokens += 1;
+          wState.locked = false;
+          wState.bannerText = '⚡ SPIN AGAIN! +1 Re-Spin Token awarded! Spin this wheel now!';
+          wState.bannerMood = 'jackpot';
+          setAnnouncer('⚡ SPIN AGAIN!', 'BONUS! Neal banked +1 Re-Spin Token and gets an immediate free spin on Adventure Day!', 'jackpot');
+          playWinChime(false);
+          launchConfetti(75);
+          syncUI();
+          break;
+        }
+
+        case 'lose_one': {
+          playBustBuzzer();
+          const lockedOthers = CATEGORIES.filter(
+            (c) => c.id !== cat.id && state.wheels[c.id].locked && state.wheels[c.id].prizes.length > 0
+          );
+          if (lockedOthers.length > 0) {
+            wState.pendingAction = { type: 'lose_one' };
+            wState.bannerText = '😱 START OVER! Lose 1 locked gift, then re-spin Clothes!';
+            wState.bannerMood = 'bust';
+            setAnnouncer('😱 START OVER!', 'OUCH! Neal must forfeit one previously locked gift and re-spin Clothes!', 'bust');
+            syncUI();
+            openWildcardModal(cat.id, wState.pendingAction);
+          } else {
+            wState.locked = false;
+            wState.bannerText = '😅 START OVER! No other gifts to lose—spin Clothes again!';
+            wState.bannerMood = 'bust';
+            setAnnouncer('😅 CLOSE CALL!', 'Neal hit START OVER, but had no locked gifts to lose yet! Spin Clothes again!', 'wild');
+            syncUI();
+          }
+          break;
+        }
+
+        case 'dealers_choice': {
+          playWinChime(false);
+          wState.pendingAction = { type: 'dealers_choice' };
+          wState.bannerText = "👑 DEALER'S CHOICE! Hand the screen to Erin to pick!";
+          wState.bannerMood = 'revealed';
+          setAnnouncer("👑 DEALER'S CHOICE!", "Erin takes the wheel! Wife's choice on which Clothes gift Neal gets!", 'wild');
+          syncUI();
+          openWildcardModal(cat.id, wState.pendingAction);
+          break;
+        }
+
+        case 'jackpot': {
+          playWinChime(true);
+          launchConfetti(140);
+          wState.pendingAction = { type: 'jackpot' };
+          wState.bannerText = '💎 JACKPOT! Pick ANY un-won gift on the entire board!';
+          wState.bannerMood = 'jackpot';
+          setAnnouncer('💎 JACKPOT!', 'JACKPOT!! Neal can claim ANY un-won gift from ANY category on the board!', 'jackpot');
+          syncUI();
+          openWildcardModal(cat.id, wState.pendingAction);
+          break;
+        }
+
+        case 'bankrupt': {
+          playBustBuzzer();
+          wState.locked = false;
+          wState.prizes = [];
+          wState.bannerText = '💀 BANKRUPT! Wheel cleared—spin Art & Media again!';
+          wState.bannerMood = 'bust';
+          setAnnouncer('💀 BANKRUPT!', 'HEARTBREAK! Neal hit BANKRUPT on Art & Media! Spin it again!', 'bust');
+          syncUI();
+          break;
+        }
+      }
+    }
+
+    /**
+     * =====================================================================
+     * 7. INTERACTIVE WILDCARD & DRAMA RESOLUTION MODAL
+     * =====================================================================
+     */
+    const actionModal = document.getElementById('action-modal');
+    const actionTitle = document.getElementById('action-modal-title');
+    const actionDesc = document.getElementById('action-modal-desc');
+    const actionChoices = document.getElementById('action-modal-choices');
+    const actionButtons = document.getElementById('action-modal-actions');
+
+    function openWildcardModal(catId, actionObj) {
+      const cat = CATEGORIES.find((c) => c.id === catId);
+      const wState = state.wheels[catId];
+      if (!cat || !wState || !actionObj) return;
+
+      actionChoices.innerHTML = '';
+      actionButtons.innerHTML = '';
+
+      // A. DOUBLE DOWN! Pick Any 2 from Tools
+      if (actionObj.type === 'double_down') {
+        actionTitle.textContent = '🔥 DOUBLE DOWN! Pick Any 2 Tools';
+        actionDesc.textContent = 'Select TWO gifts from Tools to add to Neal’s Christmas Haul!';
+        const gifts = cat.wedges.filter((w) => w.type === 'gift').map((w) => w.fullLabel);
+        const selected = new Set();
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'spin-btn';
+        confirmBtn.textContent = 'Lock In 2 Gifts (0/2)';
+        confirmBtn.disabled = true;
+
+        gifts.forEach((giftName) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'choice-btn';
+          btn.innerHTML = `<span>🎁 ${giftName}</span><span class="choice-tag">Select</span>`;
+          btn.addEventListener('click', () => {
+            if (selected.has(giftName)) {
+              selected.delete(giftName);
+              btn.classList.remove('selected');
+              btn.querySelector('.choice-tag').textContent = 'Select';
+            } else if (selected.size < 2) {
+              selected.add(giftName);
+              btn.classList.add('selected');
+              btn.querySelector('.choice-tag').textContent = 'Picked ✓';
+            }
+            confirmBtn.textContent = `Lock In 2 Gifts (${selected.size}/2)`;
+            confirmBtn.disabled = selected.size !== 2;
+          });
+          actionChoices.appendChild(btn);
+        });
+
+        confirmBtn.addEventListener('click', () => {
+          if (selected.size !== 2) return;
+          wState.prizes = Array.from(selected);
+          wState.locked = true;
+          wState.pendingAction = null;
+          wState.bannerText = `🔥 Double Down Won: <span>${wState.prizes.join(' + ')}</span>`;
+          wState.bannerMood = 'jackpot';
+          setAnnouncer('🔥 DOUBLE DOWN LOCKED!', `Neal scored ${wState.prizes.join(' & ')}!`, 'jackpot');
+          closeActionModal();
+          syncUI();
+        });
+        actionButtons.appendChild(confirmBtn);
+      }
+
+      // B. CALLED SHOT BONUS PICK (Won called gift + 1 bonus gift on that wheel)
+      if (actionObj.type === 'called_shot_bonus') {
+        actionTitle.textContent = '🎰 CALLED SHOT BONUS PICK!';
+        actionDesc.textContent = `You already won "${actionObj.baseGift}" + 1 Re-Spin Token! Pick ONE bonus gift from ${cat.title}:`;
+        const otherGifts = cat.wedges
+          .filter((w) => w.type === 'gift' && w.fullLabel !== actionObj.baseGift)
+          .map((w) => w.fullLabel);
+
+        otherGifts.forEach((giftName) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'choice-btn';
+          btn.innerHTML = `<span>🎁 + ${giftName}</span><span class="choice-tag">Claim Bonus</span>`;
+          btn.addEventListener('click', () => {
+            wState.prizes = [actionObj.baseGift, giftName];
+            wState.locked = true;
+            wState.pendingAction = null;
+            wState.bannerText = `🎰 Called Shot Haul: <span>${wState.prizes.join(' + ')}</span>`;
+            wState.bannerMood = 'jackpot';
+            setAnnouncer('🎰 DOUBLE HAUL!', `Neal locked in ${wState.prizes.join(' & ')}!`, 'jackpot');
+            closeActionModal();
+            syncUI();
+          });
+          actionChoices.appendChild(btn);
+        });
+      }
+
+      // C. DEALER'S CHOICE! Wife Picks
+      if (actionObj.type === 'dealers_choice') {
+        actionTitle.textContent = "👑 DEALER'S CHOICE! Erin Picks";
+        actionDesc.textContent = 'Erin gets to choose which Clothes item Neal receives:';
+        const gifts = cat.wedges.filter((w) => w.type === 'gift').map((w) => w.fullLabel);
+
+        gifts.forEach((giftName) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'choice-btn';
+          btn.innerHTML = `<span>👑 ${giftName}</span><span class="choice-tag">Erin's Pick</span>`;
+          btn.addEventListener('click', () => {
+            wState.prizes = [giftName];
+            wState.locked = true;
+            wState.pendingAction = null;
+            wState.bannerText = `👑 Dealer's Choice: <span>${giftName}</span>`;
+            wState.bannerMood = 'revealed';
+            setAnnouncer("👑 ERIN HAS SPOKEN!", `Dealer's Choice locked in: ${giftName}!`, 'wild');
+            playWinChime(false);
+            launchConfetti(65);
+            closeActionModal();
+            syncUI();
+          });
+          actionChoices.appendChild(btn);
+        });
+      }
+
+      // D. JACKPOT! Pick Any Un-Won Gift on Board
+      if (actionObj.type === 'jackpot') {
+        actionTitle.textContent = '💎 JACKPOT! Pick Any Gift on Board';
+        actionDesc.textContent = 'Choose ANY un-won gift from ANY of the 4 categories!';
+
+        const alreadyWon = new Set();
+        CATEGORIES.forEach((c) => state.wheels[c.id].prizes.forEach((p) => alreadyWon.add(p)));
+
+        CATEGORIES.forEach((targetCat) => {
+          targetCat.wedges
+            .filter((w) => w.type === 'gift' && !alreadyWon.has(w.fullLabel))
+            .forEach((w) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'choice-btn';
+              btn.innerHTML = `<span>💎 ${w.fullLabel}</span><span class="choice-tag">${targetCat.title}</span>`;
+              btn.addEventListener('click', () => {
+                // Add chosen gift to the current wheel's haul (or target category) and lock Art & Media
+                wState.prizes = [`${w.fullLabel} (Jackpot)`];
+                wState.locked = true;
+                wState.pendingAction = null;
+                wState.bannerText = `💎 Jackpot Claimed: <span>${w.fullLabel}</span>`;
+                wState.bannerMood = 'jackpot';
+                setAnnouncer('💎 JACKPOT CLAIMED!', `Neal used his Jackpot to snag "${w.fullLabel}"!`, 'jackpot');
+                closeActionModal();
+                syncUI();
+              });
+              actionChoices.appendChild(btn);
+            });
+        });
+      }
+
+      // E. SWAP! Trade Any Locked Prize (or Pick Adventure Day if none locked yet)
+      if (actionObj.type === 'swap') {
+        const lockedCats = CATEGORIES.filter(
+          (c) => c.id !== cat.id && state.wheels[c.id].locked && state.wheels[c.id].prizes.length > 0
+        );
+
+        if (lockedCats.length > 0) {
+          actionTitle.textContent = '🔄 SWAP! Trade a Locked Gift';
+          actionDesc.textContent = 'Pick a previously locked category below to swap its gift for another item in that category, then spin Adventure Day again!';
+
+          lockedCats.forEach((targetCat) => {
+            const currentPrizes = state.wheels[targetCat.id].prizes;
+            const alternatives = targetCat.wedges
+              .filter((w) => w.type === 'gift' && !currentPrizes.includes(w.fullLabel))
+              .map((w) => w.fullLabel);
+
+            alternatives.forEach((altGift) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'choice-btn';
+              btn.innerHTML = `<span>Swap <em>${currentPrizes.join(', ')}</em> → <strong>${altGift}</strong></span><span class="choice-tag">${targetCat.title}</span>`;
+              btn.addEventListener('click', () => {
+                state.wheels[targetCat.id].prizes = [altGift];
+                state.wheels[targetCat.id].bannerText = `🔄 Swapped to: <span>${altGift}</span>`;
+                wState.pendingAction = null;
+                wState.locked = false;
+                wState.bannerText = '🔄 Swap Complete! Now spin Adventure Day again!';
+                wState.bannerMood = 'revealed';
+                setAnnouncer('🔄 TRADE EXECUTED!', `Swapped ${targetCat.title} to "${altGift}"! Spin Adventure Day again!`, 'wild');
+                playWinChime(false);
+                closeActionModal();
+                syncUI();
+              });
+              actionChoices.appendChild(btn);
+            });
+          });
+        } else {
+          // If Adventure Day is spun first, SWAP acts as a Wildcard Pick on Adventure Day!
+          actionTitle.textContent = '🔄 SWAP WILDCARD! Pick Your Adventure';
+          actionDesc.textContent = 'No other gifts are locked yet—so SWAP lets you pick your Adventure Day directly!';
+          cat.wedges
+            .filter((w) => w.type === 'gift')
+            .forEach((w) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'choice-btn';
+              btn.innerHTML = `<span>🎬 ${w.fullLabel}</span><span class="choice-tag">Select</span>`;
+              btn.addEventListener('click', () => {
+                wState.prizes = [w.fullLabel];
+                wState.locked = true;
+                wState.pendingAction = null;
+                wState.bannerText = `🔄 Swap Pick: <span>${w.fullLabel}</span>`;
+                wState.bannerMood = 'revealed';
+                setAnnouncer('🔄 ADVENTURE LOCKED!', `Neal locked in ${w.fullLabel}!`, 'wild');
+                playWinChime(false);
+                launchConfetti(65);
+                closeActionModal();
+                syncUI();
+              });
+              actionChoices.appendChild(btn);
+            });
+        }
+      }
+
+      // F. START OVER! Lose 1 Locked Gift
+      if (actionObj.type === 'lose_one') {
+        actionTitle.textContent = '😱 START OVER! Lose 1 Locked Gift';
+        actionDesc.textContent = 'Choose which previously locked category gets wiped so you have to re-spin it (plus re-spin Clothes!):';
+
+        const lockedOthers = CATEGORIES.filter(
+          (c) => c.id !== cat.id && state.wheels[c.id].locked && state.wheels[c.id].prizes.length > 0
+        );
+
+        lockedOthers.forEach((targetCat) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'choice-btn';
+          btn.innerHTML = `<span>❌ Forfeit ${targetCat.title}: ${state.wheels[targetCat.id].prizes.join(', ')}</span><span class="choice-tag">Clear</span>`;
+          btn.addEventListener('click', () => {
+            const lostName = state.wheels[targetCat.id].prizes.join(', ');
+            state.wheels[targetCat.id].prizes = [];
+            state.wheels[targetCat.id].locked = false;
+            state.wheels[targetCat.id].winnerIndex = null;
+            state.wheels[targetCat.id].bannerText = '😱 Forfeited! Spin again!';
+            state.wheels[targetCat.id].bannerMood = 'bust';
+
+            wState.pendingAction = null;
+            wState.locked = false;
+            wState.bannerText = '😱 Gift forfeited! Now spin Clothes again!';
+            wState.bannerMood = 'bust';
+            setAnnouncer('😱 GIFT FORFEITED!', `Neal gave up "${lostName}"! Re-spin ${targetCat.title} and Clothes!`, 'bust');
+            closeActionModal();
+            syncUI();
+          });
+          actionChoices.appendChild(btn);
+        });
+      }
+
+      actionModal.classList.add('open');
+    }
+
+    function closeActionModal() {
+      actionModal.classList.remove('open');
+    }
+
+    /**
+     * =====================================================================
+     * 8. LIGHTWEIGHT CANVAS CONFETTI BURST
+     * =====================================================================
+     */
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    let particles = [];
+    let confettiAnimId = null;
+
+    const CONFETTI_COLORS = [
+      '#FFD6D6', '#FFF2C6', '#D6F5E3', '#D8ECFF',
+      '#E6D8FF', '#FFD6E7', '#FFE2CC', '#292929'
+    ];
+
+    function resizeConfettiCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeConfettiCanvas);
+    resizeConfettiCanvas();
+
+    function launchConfetti(count = 70) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: window.innerWidth * (0.2 + Math.random() * 0.6),
+          y: window.innerHeight * 0.35,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -6 - Math.random() * 10,
+          size: 7 + Math.random() * 7,
+          color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+          rotation: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 14,
+          gravity: 0.35 + Math.random() * 0.15,
+          alpha: 1
+        });
+      }
+
+      if (!confettiAnimId) {
+        updateConfetti();
+      }
+    }
+
+    function updateConfetti() {
+      cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.vx *= 0.985;
+        p.rotation += p.vRot;
+        if (p.y > confettiCanvas.height * 0.75) {
+          p.alpha -= 0.025;
+        }
+
+        cCtx.save();
+        cCtx.globalAlpha = Math.max(0, p.alpha);
+        cCtx.translate(p.x, p.y);
+        cCtx.rotate((p.rotation * Math.PI) / 180);
+        cCtx.fillStyle = p.color;
+        cCtx.strokeStyle = '#292929';
+        cCtx.lineWidth = 1.2;
+        cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+        cCtx.strokeRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+        cCtx.restore();
+      });
+
+      particles = particles.filter((p) => p.alpha > 0 && p.y < confettiCanvas.height + 30);
+
+      if (particles.length > 0) {
+        confettiAnimId = requestAnimationFrame(updateConfetti);
+      } else {
+        confettiAnimId = null;
+        cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+    }
+
+    /**
+     * =====================================================================
+     * 9. HEADER CONTROLS, QR GIFT TAG GENERATOR & BOOTSTRAP
+     * =====================================================================
+     */
+    const soundToggleBtn = document.getElementById('sound-toggle');
+    const soundIcon = document.getElementById('sound-icon');
+    const soundLabel = document.getElementById('sound-label');
+
+    soundToggleBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      if (state.soundEnabled) {
+        soundToggleBtn.classList.remove('muted');
+        soundIcon.textContent = '🔊';
+        soundLabel.textContent = 'Sound On';
+        playPegTick(0.8);
+      } else {
+        soundToggleBtn.classList.add('muted');
+        soundIcon.textContent = '🔇';
+        soundLabel.textContent = 'Muted';
+      }
+    });
+
+    // Single-Wheel Navigation Chips
+    document.querySelectorAll('.nav-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const target = chip.getAttribute('data-view');
+        setActiveWheelView(target === 'all' ? null : target, true);
+      });
+    });
+
+    // Printable QR Gift Tags Modal Logic
+    const qrModal = document.getElementById('qr-modal');
+    const baseUrlInput = document.getElementById('base-url-input');
+    const qrPrintArea = document.getElementById('qr-print-area');
+
+    function getCleanBaseUrl() {
+      try {
+        const u = new URL(window.location.href);
+        u.search = '';
+        u.hash = '';
+        return u.toString();
+      } catch (e) {
+        return 'https://example.com/neals-christmas-gift-spinners.html';
+      }
+    }
+
+    function renderQrGiftTags(baseUrlStr) {
+      const cleanBase = (baseUrlStr || getCleanBaseUrl()).trim().replace(/\/$/, '');
+      const baseWarning = document.getElementById('qr-base-warning');
+      if (baseWarning) {
+        baseWarning.style.display = /^https?:\/\//i.test(cleanBase) ? 'none' : 'block';
+      }
+      qrPrintArea.innerHTML = '';
+
+      CATEGORIES.forEach((cat) => {
+        const sep = cleanBase.includes('?') ? '&' : '?';
+        const targetUrl = `${cleanBase}${sep}wheel=${cat.id}`;
+        const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=${encodeURIComponent(targetUrl)}`;
+
+        const tagCard = document.createElement('div');
+        tagCard.className = 'qr-tag-card';
+        tagCard.innerHTML = `
+          <span class="qr-tag-pill" style="background: ${cat.badgeBg};">🎄 Gift #${cat.number} of 4</span>
+          <div class="qr-tag-title">${cat.title} Spinner</div>
+          <div class="qr-img-frame">
+            <img class="qr-img" src="${qrApiUrl}" alt="QR Code for ${cat.title} Spinner" onerror="this.classList.add('qr-failed'); this.style.display='none'; this.parentElement.querySelector('.qr-fail-note').style.display='block';" />
+            <div class="qr-fail-note" style="display: none; font-weight: 800; font-size: 0.8rem; padding: 8px;">⚠️ QR didn't load.<br/>Connect to the internet, then tap "Update QR Codes".</div>
+          </div>
+          <div class="qr-tag-sub">📱 Scan with your phone camera to spin for your ${cat.title} gift!</div>
+          <div class="qr-tag-link">${targetUrl}</div>
+        `;
+        qrPrintArea.appendChild(tagCard);
+      });
+    }
+
+    document.getElementById('qr-modal-trigger').addEventListener('click', () => {
+      const currentBase = getCleanBaseUrl();
+      baseUrlInput.value = currentBase.startsWith('http') ? currentBase : '';
+      renderQrGiftTags(baseUrlInput.value || currentBase);
+      qrModal.classList.add('open');
+    });
+
+    document.getElementById('update-qr-btn').addEventListener('click', () => {
+      renderQrGiftTags(baseUrlInput.value || getCleanBaseUrl());
+    });
+
+    document.getElementById('print-qr-btn').addEventListener('click', () => {
+      const printWarning = document.getElementById('qr-print-warning');
+      const qrImgs = qrPrintArea.querySelectorAll('img.qr-img');
+      const anyFailed = qrPrintArea.querySelectorAll('img.qr-failed').length > 0;
+      const anyNotLoaded = Array.from(qrImgs).some((img) => !img.complete || img.naturalWidth === 0);
+      if (anyFailed || anyNotLoaded || qrImgs.length !== CATEGORIES.length) {
+        if (printWarning) printWarning.style.display = 'block';
+        return;
+      }
+      if (printWarning) printWarning.style.display = 'none';
+      window.print();
+    });
+
+    document.getElementById('close-qr-modal').addEventListener('click', () => {
+      qrModal.classList.remove('open');
+    });
+
+    qrModal.addEventListener('click', (e) => {
+      if (e.target === qrModal) {
+        qrModal.classList.remove('open');
+      }
+    });
+
+    const resetModal = document.getElementById('reset-modal');
+    document.getElementById('reset-trigger').addEventListener('click', () => {
+      resetModal.classList.add('open');
+    });
+    document.getElementById('cancel-reset').addEventListener('click', () => {
+      resetModal.classList.remove('open');
+    });
+    document.getElementById('confirm-reset').addEventListener('click', () => {
+      resetModal.classList.remove('open');
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      initWheelStates();
+      syncUI();
+    });
+    resetModal.addEventListener('click', (e) => {
+      if (e.target === resetModal) {
+        resetModal.classList.remove('open');
+      }
+    });
+
+    // Initialize App
+    initWheelStates();
+    loadSavedGameState();
+    state.activeWheelId = getWheelParamFromURL();
+    buildDOM();
+
+    // Reflect a restored sound preference in the toggle UI
+    if (!state.soundEnabled) {
+      soundToggleBtn.classList.add('muted');
+      soundIcon.textContent = '🔇';
+      soundLabel.textContent = 'Muted';
+    }
+  </script>
+</body>
+</html>
